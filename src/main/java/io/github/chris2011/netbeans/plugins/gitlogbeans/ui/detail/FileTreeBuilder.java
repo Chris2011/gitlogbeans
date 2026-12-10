@@ -2,7 +2,7 @@ package io.github.chris2011.netbeans.plugins.gitlogbeans.ui.detail;
 
 import java.util.List;
 import javax.swing.tree.DefaultMutableTreeNode;
-import org.eclipse.jgit.diff.DiffEntry;
+import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo;
 
 /**
  * Builds and compacts a {@link DefaultMutableTreeNode} tree from a list of
@@ -15,21 +15,17 @@ final class FileTreeBuilder {
 
     private FileTreeBuilder() {}
 
-    static void populate(DefaultMutableTreeNode root, List<DiffEntry> entries) {
+    static void populate(DefaultMutableTreeNode root, List<GitFileInfo> files) {
         root.removeAllChildren();
-        for (DiffEntry entry : entries) {
-            String path = entry.getChangeType() == DiffEntry.ChangeType.DELETE
-                    ? entry.getOldPath() : entry.getNewPath();
-            insertPath(root, path, entry);
-        }
+        for (GitFileInfo file : files) insertPath(root, file);
         compactDirs(root);
     }
 
-    private static void insertPath(DefaultMutableTreeNode root, String fullPath, DiffEntry entry) {
-        String[] parts = fullPath.split("/");
+    private static void insertPath(DefaultMutableTreeNode root, GitFileInfo file) {
+        String[] parts = file.getRelativePath().split("/");
         DefaultMutableTreeNode cur = root;
         for (int i = 0; i < parts.length - 1; i++) cur = findOrCreateDir(cur, parts[i]);
-        cur.add(new DefaultMutableTreeNode(new FileNode(parts[parts.length - 1], entry)));
+        cur.add(new DefaultMutableTreeNode(new FileNode(parts[parts.length - 1], file)));
     }
 
     private static DefaultMutableTreeNode findOrCreateDir(DefaultMutableTreeNode parent, String name) {
@@ -66,10 +62,10 @@ final class FileTreeBuilder {
     // ---- Data class ---------------------------------------------------------
 
     static final class FileNode {
-        final String    name;
-        final DiffEntry entry;
+        final String      name;
+        final GitFileInfo file;
 
-        FileNode(String name, DiffEntry entry) { this.name = name; this.entry = entry; }
+        FileNode(String name, GitFileInfo file) { this.name = name; this.file = file; }
 
         @Override public String toString() { return name; }
     }

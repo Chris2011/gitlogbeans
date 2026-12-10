@@ -18,7 +18,6 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javax.swing.BorderFactory;
-import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
 import javax.swing.UIManager;
@@ -28,6 +27,8 @@ import org.eclipse.jgit.lib.Ref;
 import org.eclipse.jgit.lib.Repository;
 import org.netbeans.api.project.Project;
 import org.netbeans.api.settings.ConvertAsProperties;
+import org.openide.DialogDisplayer;
+import org.openide.NotifyDescriptor;
 import org.openide.awt.ActionID;
 import org.openide.awt.ActionReference;
 import org.openide.filesystems.FileUtil;
@@ -242,7 +243,7 @@ public final class GitLogWindow extends TopComponent implements PropertyChangeLi
         tablePanel.setOnCommitSelected(detailPanel::showCommit);
         tablePanel.setSearchTextSetter(txtSearch::setText);
         branchPanel.setSelectionListener(this::onBranchSelected);
-        GitActionMenus gitMenus = new GitActionMenus(this, logCreator, this::runGitAction);
+        GitActionMenus gitMenus = new GitActionMenus(logCreator, this::runGitAction);
         tablePanel.setMenuContributor(gitMenus::addCommitItems);
         branchPanel.setMenuContributor(gitMenus::addRefItems);
         btnRefresh.addActionListener(e -> loadForProject(currentProject));
@@ -303,8 +304,10 @@ public final class GitLogWindow extends TopComponent implements PropertyChangeLi
             SwingUtilities.invokeLater(() -> {
                 load(currentProject, true);
                 if (message != null) {
-                    JOptionPane.showMessageDialog(this, message, failed ? Bundle.MSG_ActionFailed(title) : title,
-                        failed ? JOptionPane.ERROR_MESSAGE : JOptionPane.WARNING_MESSAGE);
+                    DialogDisplayer.getDefault().notify(new NotifyDescriptor(message,
+                        failed ? Bundle.MSG_ActionFailed(title) : title, NotifyDescriptor.DEFAULT_OPTION,
+                        failed ? NotifyDescriptor.ERROR_MESSAGE : NotifyDescriptor.WARNING_MESSAGE,
+                        new Object[] {NotifyDescriptor.OK_OPTION}, NotifyDescriptor.OK_OPTION));
                 }
             });
         });

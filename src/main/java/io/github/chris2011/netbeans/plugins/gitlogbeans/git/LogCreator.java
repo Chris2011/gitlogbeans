@@ -7,9 +7,6 @@ import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.lib.Ref;
@@ -22,10 +19,7 @@ import org.eclipse.jgit.storage.file.FileRepositoryBuilder;
 import org.openide.util.Exceptions;
 import org.openide.util.RequestProcessor;
 
-/**
- * Manages access to one Git repository at a time.
- * File reading is delegated to {@link GitReaders}.
- */
+/** Manages access to one Git repository at a time and loads its history. */
 public final class LogCreator {
 
     /** Newest commits loaded per repository; keeps huge repos fast and memory bounded. */
@@ -40,14 +34,12 @@ public final class LogCreator {
                 Repository current = repo;
                 if (current != null) current.getObjectDatabase().close();
             });
-    private final Map<String, String> fileContentCache = new ConcurrentHashMap<>();
 
     // ---- Lifecycle ----------------------------------------------------------
 
     public void close() {
         if (repo != null) { repo.close(); repo = null; }
         gitDir = null;
-        fileContentCache.clear();
     }
 
     public Repository getRepository() { return repo; }
@@ -227,22 +219,5 @@ public final class LogCreator {
     public String getRepoName() {
         if (repo == null) return "Git Log";
         return repo.isBare() ? repo.getDirectory().getName() : repo.getWorkTree().getName();
-    }
-
-    // ---- File / diff reading (delegated to GitReaders) ----------------------
-
-    public List<DiffEntry> getChangedFiles(RevCommit commit) {
-        releasePacksSoon();
-        return GitReaders.changedFiles(repo, commit);
-    }
-
-    public String getFileContent(RevCommit commit, String path) {
-        releasePacksSoon();
-        return GitReaders.fileContent(repo, commit, path, fileContentCache);
-    }
-
-    public String getParentFileContent(RevCommit commit, String path) {
-        releasePacksSoon();
-        return GitReaders.parentFileContent(repo, commit, path, fileContentCache);
     }
 }

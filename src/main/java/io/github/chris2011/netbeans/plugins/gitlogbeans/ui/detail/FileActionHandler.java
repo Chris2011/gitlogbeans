@@ -1,10 +1,11 @@
 package io.github.chris2011.netbeans.plugins.gitlogbeans.ui.detail;
 
-import io.github.chris2011.netbeans.plugins.gitlogbeans.git.LogCreator;
+import io.github.chris2011.netbeans.plugins.gitlogbeans.git.CommitFiles;
 import io.github.chris2011.netbeans.plugins.gitlogbeans.ui.diff.DiffOpener;
 import java.io.File;
-import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo;
+import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo.Status;
 import org.openide.cookies.OpenCookie;
 import org.openide.filesystems.FileUtil;
 import org.openide.loaders.DataObject;
@@ -17,18 +18,17 @@ import org.openide.util.Exceptions;
  */
 final class FileActionHandler {
 
-    private final LogCreator logCreator;
+    private final CommitFiles files;
 
-    FileActionHandler(LogCreator logCreator) {
-        this.logCreator = logCreator;
+    FileActionHandler(CommitFiles files) {
+        this.files = files;
     }
 
     /** Opens the working-copy file in the NetBeans editor. */
-    void openInEditor(DiffEntry entry) {
-        if (entry.getChangeType() == DiffEntry.ChangeType.DELETE) return;
-        if (logCreator.getRepository() == null) return;
+    void openInEditor(GitFileInfo info) {
+        if (info.getStatus() == Status.REMOVED) return;
 
-        File file = new File(logCreator.getRepository().getWorkTree(), entry.getNewPath());
+        File file = FileUtil.normalizeFile(info.getFile());
         if (!file.exists()) return;
 
         org.openide.filesystems.FileObject fo = FileUtil.toFileObject(file);
@@ -43,7 +43,7 @@ final class FileActionHandler {
     }
 
     /** Opens the before↔after diff in the NetBeans diff tool. */
-    void openInDiffTool(RevCommit commit, DiffEntry entry) {
-        DiffOpener.open(commit, entry, logCreator);
+    void openInDiffTool(RevCommit commit, GitFileInfo file) {
+        DiffOpener.open(commit, file, files);
     }
 }

@@ -15,9 +15,11 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.concurrent.TimeUnit;
+import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import org.eclipse.jgit.api.MergeCommand;
 import org.eclipse.jgit.lib.Constants;
 import org.eclipse.jgit.lib.ObjectId;
 import org.eclipse.jgit.revwalk.RevCommit;
@@ -77,6 +79,7 @@ public class GitLogActionsE2ETest extends GitLogE2EBase {
     public void checksOutCommitAndBranch() throws Exception {
         commitMenu(base);
         Ui.choose("Checkout Commit");
+        Ui.accept(Ui.dialog("Checkout"));
         waitForHead("detached HEAD", base);
         treeRow(branches, "HEAD (detached at " + base.getName().substring(0, 8) + ")");
 
@@ -91,6 +94,7 @@ public class GitLogActionsE2ETest extends GitLogE2EBase {
         Files.write(file.toPath(), "edited".getBytes(StandardCharsets.UTF_8));
         commitMenu(base);
         Ui.choose("Checkout Commit");
+        Ui.accept(Ui.dialog("Checkout"));
         Ui.accept(Ui.dialog("Checkout failed"));
         assertEquals("edited", new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
         assertEquals("main", git.getRepository().getBranch());
@@ -109,6 +113,63 @@ public class GitLogActionsE2ETest extends GitLogE2EBase {
         enter(Ui.dialog("New Tag"), "v2");
         treeRow(branches, "v2");
         assertEquals(head, resolve("refs/tags/v2"));
+    }
+
+    @Test
+    public void checksOutCommitAsNewBranch() throws Exception {
+        commitMenu(base);
+        Ui.choose("Checkout Commit");
+        JDialog dialog = Ui.dialog("Checkout");
+        edt(() -> {
+            find(dialog.getRootPane(), JCheckBox.class).doClick();
+            return null;
+        });
+        enter(dialog, "from-base");
+        waitFor("branch from-base", () -> "from-base".equals(git.getRepository().getBranch()));
+        assertEquals(base, resolve(Constants.HEAD));
+    }
+
+    @Test
+    public void refusesInvalidAndExistingBranchNames() throws Exception {
+        for (String name : new String[] {"", "side", "no spaces"}) {
+            commitMenu(base);
+            Ui.choose("New Branch from");
+            enter(Ui.dialog("New Branch"), name);
+        }
+        commitMenu(base);
+        Ui.choose("New Branch from");
+        enter(Ui.dialog("New Branch"), "valid");
+        treeRow(branches, "valid");
+        assertEquals(3, git.branchList().call().size()); // main, side, valid
+    }
+
+    @Test
+    public void mergeShowsWhatItBroughtIntoItsFirstParent() throws Exception {
+        git.merge().include(resolve("side")).setFastForward(MergeCommand.FastForwardMode.NO_FF)
+                .setMessage("merge side").call();
+        waitForRows(5);
+        selectCommit(git.getRepository().parseCommit(resolve(Constants.HEAD)));
+        int file = treeRow(files, "side.txt");
+        assertEquals(1, (int) edt(files::getRowCount));
+        Ui.doubleClick(files, edt(() -> files.getRowBounds(file)));
+        assertEquals("|side", nextDiff());
+    }
+
+    @Test
+    public void firstCommitAndDeletedFileOpenInTheDiff() throws Exception {
+        selectCommit(base);
+        int added = treeRow(files, "A.java");
+        Ui.doubleClick(files, edt(() -> files.getRowBounds(added)));
+        assertEquals("|class A {}", nextDiff());
+
+        git.rm().addFilepattern("two.txt").call();
+        RevCommit removal = git.commit().setMessage("remove").setAuthor("Ann", "a@a").setCommitter("Ann", "a@a")
+                .setSign(false).call();
+        waitForRows(5);
+        selectCommit(removal);
+        int removed = treeRow(files, "two.txt");
+        Ui.doubleClick(files, edt(() -> files.getRowBounds(removed)));
+        assertEquals("two|", nextDiff());
     }
 
     private void enter(JDialog dialog, String text) throws Exception {
@@ -145,7 +206,7 @@ public class GitLogActionsE2ETest extends GitLogE2EBase {
         assertTrue(new File(dir, "side.txt").exists());
 
         commitMenu(git.getRepository().parseCommit(resolve(Constants.HEAD)));
-        Ui.choose("Revert");
+        Ui.choose("Revert This Commit");
         waitForRows(6);
         assertFalse(new File(dir, "side.txt").exists());
     }
@@ -153,12 +214,31 @@ public class GitLogActionsE2ETest extends GitLogE2EBase {
     @Test
     public void undoesOnlyTheLastCommitAndKeepsItsChanges() throws Exception {
         commitMenu(base);
-        assertNull(Ui.menuItem("Undo Last Commit"));
+        assertNotNull("an older commit is undone by reverting it", Ui.menuItem("Undo This Commit (revert)"));
+        assertNull(Ui.menuItem("Undo This Commit (keep changes)"));
         Ui.closePopup();
         commitMenu(head);
-        Ui.choose("Undo Last Commit");
+        Ui.choose("Undo This Commit (keep changes)");
         waitForRows(3);
         assertTrue(git.status().call().getChanged().contains("src/main/java/A.java"));
+    }
+
+    @Test
+    public void undoesAnOlderCommitByRevertingIt() throws Exception {
+        commitMenu(git.getRepository().parseCommit(resolve("HEAD~1")));
+        Ui.choose("Undo This Commit (revert)");
+        waitForRows(5);
+        assertFalse(new File(dir, "two.txt").exists());
+        assertTrue("later commits stay", new File(dir, "src/main/java/A.java").exists());
+    }
+
+    @Test
+    public void createsBranchFromAnotherBranch() throws Exception {
+        refMenu("side");
+        Ui.choose("New Branch from side");
+        enter(Ui.dialog("New Branch"), "from-side");
+        treeRow(branches, "from-side");
+        assertEquals(resolve("side"), resolve("from-side"));
     }
 
     @Test

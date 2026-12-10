@@ -8,10 +8,11 @@ import java.awt.Rectangle;
 import java.awt.Window;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
+import java.util.Arrays;
+import java.util.List;
 import java.util.concurrent.Callable;
 import java.util.concurrent.FutureTask;
 import javax.swing.JButton;
-import javax.swing.JComponent;
 import javax.swing.JDialog;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -124,10 +125,22 @@ final class Ui {
         return found[0];
     }
 
-    /** Presses the dialog's first button (OK / Yes). */
+    static JButton button(JDialog dialog, String... labels) {
+        return button(dialog.getRootPane(), Arrays.asList(labels));
+    }
+
+    private static JButton button(Container root, List<String> labels) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof JButton && labels.contains(((JButton) c).getText())) return (JButton) c;
+            JButton nested = c instanceof Container ? button((Container) c, labels) : null;
+            if (nested != null) return nested;
+        }
+        return null;
+    }
+
+    /** Presses OK or Yes. */
     static void accept(JDialog dialog) throws Exception {
-        JComponent root = dialog.getRootPane();
-        SwingUtilities.invokeLater(() -> find(root, JButton.class).doClick());
+        SwingUtilities.invokeLater(() -> button(dialog, "OK", "Yes", "Ja").doClick());
         waitFor("dialog to close", () -> !dialog.isShowing());
     }
 }

@@ -1,5 +1,6 @@
 package io.github.chris2011.netbeans.plugins.gitlogbeans.ui.detail;
 
+import io.github.chris2011.netbeans.plugins.gitlogbeans.git.CommitFiles;
 import io.github.chris2011.netbeans.plugins.gitlogbeans.git.LogCreator;
 import io.github.chris2011.netbeans.plugins.gitlogbeans.ui.detail.FileTreeBuilder.FileNode;
 import java.awt.BorderLayout;
@@ -8,9 +9,12 @@ import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
 import java.util.List;
+import java.util.logging.Level;
+import java.util.logging.Logger;
 import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
@@ -26,8 +30,9 @@ import javax.swing.tree.DefaultMutableTreeNode;
 import javax.swing.tree.DefaultTreeModel;
 import javax.swing.tree.TreePath;
 import javax.swing.tree.TreeSelectionModel;
-import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.revwalk.RevCommit;
+import org.netbeans.libs.git.GitException;
+import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo;
 import org.openide.util.RequestProcessor;
 
 /**
@@ -48,7 +53,7 @@ public final class CommitDetailPanel extends JPanel {
     private final JLabel    lblMeta    = new JLabel(" ");
     private final JTextArea txtMessage = new JTextArea();
 
-    private LogCreator        logCreator;
+    private volatile CommitFiles files;
     private FileActionHandler actions;
     private volatile RevCommit currentCommit;
 
@@ -62,9 +67,8 @@ public final class CommitDetailPanel extends JPanel {
     }
 
     public void setLogCreator(LogCreator lc) {
-        logCreator = lc;
-        actions    = new FileActionHandler(lc);
-        renderer.setLogCreator(lc);
+        files = new CommitFiles(lc);
+        actions = new FileActionHandler(files);
     }
 
     // ---- Public API ---------------------------------------------------------
@@ -160,15 +164,21 @@ public final class CommitDetailPanel extends JPanel {
 
     private void loadTree() {
         RevCommit commit = currentCommit;
-        if (commit == null || logCreator == null) return;
-        List<DiffEntry> entries = logCreator.getChangedFiles(commit);
+        if (commit == null || files == null) return;
+        List<GitFileInfo> changed;
+        try {
+            changed = files.changedIn(commit);
+        } catch (GitException | IOException ex) { // e.g. the project was switched meanwhile
+            Logger.getLogger(CommitDetailPanel.class.getName()).log(Level.INFO, "No files of " + commit, ex);
+            return;
+        }
         SwingUtilities.invokeLater(() -> {
-            if (commit == currentCommit) rebuildTree(entries);
+            if (commit == currentCommit) rebuildTree(changed);
         });
     }
 
-    private void rebuildTree(List<DiffEntry> entries) {
-        FileTreeBuilder.populate(root, entries);
+    private void rebuildTree(List<GitFileInfo> changed) {
+        FileTreeBuilder.populate(root, changed);
         treeModel.reload();
         for (int i = 0; i < root.getChildCount(); i++)
             fileTree.expandPath(new TreePath(((DefaultMutableTreeNode) root.getChildAt(i)).getPath()));
@@ -179,7 +189,7 @@ public final class CommitDetailPanel extends JPanel {
     private void openDiff() {
         FileNode fn = selected();
         if (fn != null && currentCommit != null && actions != null)
-            actions.openInDiffTool(currentCommit, fn.entry);
+            actions.openInDiffTool(currentCommit, fn.file);
     }
 
     private void maybePopup(MouseEvent e) {
@@ -189,7 +199,7 @@ public final class CommitDetailPanel extends JPanel {
         if (fn == null) return;
         JPopupMenu menu = new JPopupMenu();
         JMenuItem openFile = new JMenuItem("Open File");
-        openFile.addActionListener(a -> { if (actions != null) actions.openInEditor(fn.entry); });
+        openFile.addActionListener(a -> { if (actions != null) actions.openInEditor(fn.file); });
         menu.add(openFile);
         JMenuItem openDiff = new JMenuItem("Open in Diff Tool");
         openDiff.addActionListener(a -> openDiff());

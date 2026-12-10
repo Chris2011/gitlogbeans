@@ -129,6 +129,17 @@
             <version>${netbeans.version}</version>
 
         </dependency>
+        <!-- NetBeans dialogs and progress bar -->
+        <dependency>
+            <groupId>org.netbeans.api</groupId>
+            <artifactId>org-openide-dialogs</artifactId>
+            <version>${netbeans.version}</version>
+        </dependency>
+        <dependency>
+            <groupId>org.netbeans.api</groupId>
+            <artifactId>org-netbeans-api-progress</artifactId>
+            <version>${netbeans.version}</version>
+        </dependency>
         <!-- NetBeans Diff API — DiffController, StreamSource -->
         <dependency>
             <groupId>org.netbeans.api</groupId>

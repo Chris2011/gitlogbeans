@@ -15,9 +15,7 @@ import org.eclipse.jgit.revwalk.filter.CommitTimeRevFilter;
 import org.netbeans.libs.git.GitCherryPickResult;
 import org.netbeans.libs.git.GitClient;
 import org.netbeans.libs.git.GitException;
-import org.netbeans.libs.git.GitRepository;
 import org.netbeans.libs.git.GitRevertResult;
-import org.netbeans.libs.git.progress.ProgressMonitor;
 
 /**
  * Git actions that change the repository, run through NetBeans' own Git engine
@@ -28,9 +26,16 @@ import org.netbeans.libs.git.progress.ProgressMonitor;
 public final class GitActions {
 
     private final LogCreator creator;
+    private final GitEngine engine;
 
     public GitActions(LogCreator creator) {
         this.creator = creator;
+        this.engine = new GitEngine(creator);
+    }
+
+    /** Cancels the running action. */
+    public void cancel() {
+        engine.cancel();
     }
 
     /**
@@ -38,12 +43,12 @@ public final class GitActions {
      * or a remote branch, via a local branch that is created if missing.
      */
     public void checkout(String refOrId) throws GitException, IOException {
-        run((client, monitor) -> {
+        engine.run((client, monitor) -> {
             if (refOrId.startsWith(Constants.R_HEADS)) {
                 client.checkoutRevision(Repository.shortenRefName(refOrId), true, monitor);
             } else if (refOrId.startsWith(Constants.R_REMOTES)) {
                 String local = refOrId.substring(refOrId.indexOf('/', Constants.R_REMOTES.length()) + 1);
-                if (repo().exactRef(Constants.R_HEADS + local) == null) {
+                if (engine.repository().exactRef(Constants.R_HEADS + local) == null) {
                     client.createBranch(local, refOrId, monitor);
                 }
                 client.checkoutRevision(local, true, monitor);
@@ -55,7 +60,7 @@ public final class GitActions {
     }
 
     public void createBranch(String name, String startPoint, boolean checkout) throws GitException, IOException {
-        run((client, monitor) -> {
+        engine.run((client, monitor) -> {
             client.createBranch(name, startPoint, monitor);
             if (checkout) client.checkoutRevision(name, true, monitor);
             return null;
@@ -65,12 +70,12 @@ public final class GitActions {
     /** An empty {@code message} creates a lightweight tag, otherwise an annotated one. */
     public void createTag(String name, String startPoint, String message) throws GitException, IOException {
         String text = message.trim().isEmpty() ? null : message;
-        run((client, monitor) -> client.createTag(name, startPoint, text, false, false, monitor));
+        engine.run((client, monitor) -> client.createTag(name, startPoint, text, false, false, monitor));
     }
 
     /** @throws GitException.NotMergedException if not merged and {@code force} is false */
     public void deleteBranch(String refName, boolean force) throws GitException, IOException {
-        run((client, monitor) -> {
+        engine.run((client, monitor) -> {
             client.deleteBranch(Repository.shortenRefName(refName), force, monitor);
             return null;
         });
@@ -78,7 +83,7 @@ public final class GitActions {
 
     /** @return a note about conflicts left in the work tree, or {@code null} if committed */
     public String cherryPick(ObjectId commit) throws GitException, IOException {
-        GitCherryPickResult result = run((client, monitor) -> client.cherryPick(
+        GitCherryPickResult result = engine.run((client, monitor) -> client.cherryPick(
                 GitClient.CherryPickOperation.BEGIN, new String[] {commit.getName()}, monitor));
         switch (result.getCherryPickStatus()) {
             case OK:
@@ -94,7 +99,7 @@ public final class GitActions {
     /** @return a note about conflicts left in the work tree, or {@code null} if committed */
     public String revert(RevCommit commit) throws GitException, IOException {
         String message = "Revert \"" + commit.getShortMessage() + "\"\n\nThis reverts commit " + commit.getName() + ".";
-        GitRevertResult result = run((client, monitor) -> client.revert(commit.getName(), message, true, monitor));
+        GitRevertResult result = engine.run((client, monitor) -> client.revert(commit.getName(), message, true, monitor));
         switch (result.getStatus()) {
             case REVERTED:
             case NO_CHANGE:
@@ -107,7 +112,7 @@ public final class GitActions {
     }
 
     public void reset(String startPoint, GitClient.ResetType mode) throws GitException, IOException {
-        run((client, monitor) -> {
+        engine.run((client, monitor) -> {
             client.reset(startPoint, mode, monitor);
             return null;
         });
@@ -119,12 +124,12 @@ public final class GitActions {
     }
 
     public ObjectId headId() throws IOException {
-        return repo().resolve(Constants.HEAD);
+        return engine.repository().resolve(Constants.HEAD);
     }
 
     /** True if a remote-tracking branch contains the HEAD commit, so undoing it rewrites shared history. */
     public boolean isHeadPushed() throws IOException {
-        Repository repo = repo();
+        Repository repo = engine.repository();
         ObjectId head = repo.resolve(Constants.HEAD);
         if (head == null) return false;
         try (RevWalk walk = new RevWalk(repo)) {
@@ -145,57 +150,13 @@ public final class GitActions {
         }
     }
 
-    // ---- NetBeans Git engine ------------------------------------------------
-
-    private interface ClientCall<T> {
-        T call(GitClient client, ProgressMonitor monitor) throws GitException, IOException;
-    }
-
-    private <T> T run(ClientCall<T> call) throws GitException, IOException {
-        GitClient client = GitRepository.getInstance(workTree()).createClient();
-        Monitor monitor = new Monitor();
-        try {
-            T result = call.call(client, monitor);
-            monitor.throwErrors();
-            return result;
-        } finally {
-            client.release();
-        }
-    }
-
-    /** The engine reports some failures only to the monitor: collect them and throw. */
-    private static final class Monitor extends ProgressMonitor {
-        private final List<String> errors = new ArrayList<>();
-
-        @Override public boolean isCanceled() { return false; }
-        @Override public void started(String command) {}
-        @Override public void finished() {}
-        @Override public void preparationsFailed(String message) { errors.add(message); }
-        @Override public void notifyError(String message) { errors.add(message); }
-        @Override public void notifyWarning(String message) {}
-
-        void throwErrors() throws GitException {
-            if (!errors.isEmpty()) throw new GitException(String.join("\n", errors));
-        }
-    }
-
     private String conflicts(String action, Collection<File> files) throws IOException {
         return action + " left conflicts in " + names(files) + ". Resolve them and commit.";
     }
 
     private String names(Collection<File> files) throws IOException {
         List<String> names = new ArrayList<>();
-        for (File f : files) names.add(workTree().toPath().relativize(f.toPath()).toString().replace('\\', '/'));
+        for (File f : files) names.add(engine.workTree().toPath().relativize(f.toPath()).toString().replace('\\', '/'));
         return names.toString();
-    }
-
-    private File workTree() throws IOException {
-        return repo().getWorkTree();
-    }
-
-    private Repository repo() throws IOException {
-        Repository repo = creator.getRepository();
-        if (repo == null) throw new IOException("No Git repository loaded");
-        return repo;
     }
 }

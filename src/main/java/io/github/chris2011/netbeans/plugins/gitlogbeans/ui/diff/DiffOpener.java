@@ -1,14 +1,16 @@
 package io.github.chris2011.netbeans.plugins.gitlogbeans.ui.diff;
 
-import io.github.chris2011.netbeans.plugins.gitlogbeans.git.LogCreator;
+import io.github.chris2011.netbeans.plugins.gitlogbeans.git.CommitFiles;
 import java.awt.BorderLayout;
 import java.io.IOException;
 import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
-import org.eclipse.jgit.diff.DiffEntry;
 import org.eclipse.jgit.revwalk.RevCommit;
 import org.netbeans.api.diff.DiffController;
 import org.netbeans.api.diff.StreamSource;
+import org.netbeans.libs.git.GitException;
+import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo;
+import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo.Status;
 import org.openide.util.Exceptions;
 import org.openide.util.RequestProcessor;
 import org.openide.windows.TopComponent;
@@ -24,35 +26,27 @@ public final class DiffOpener {
 
     private DiffOpener() {}
 
-    public static void open(RevCommit commit, DiffEntry entry, LogCreator logCreator) {
-        if (commit == null || entry == null || logCreator == null) return;
+    public static void open(RevCommit commit, GitFileInfo file, CommitFiles files) {
+        String path = file.getRelativePath();
+        String hash = commit.getName().substring(0, 8);
 
-        String newPath  = entry.getChangeType() == DiffEntry.ChangeType.DELETE
-                ? entry.getOldPath() : entry.getNewPath();
-        String oldPath  = entry.getOldPath();
-        String filename = newPath.substring(newPath.lastIndexOf('/') + 1);
-        String hash     = commit.getName().substring(0, 8);
-
-        DiffTopComponent tc = new DiffTopComponent("Diff: " + filename + "  @" + hash);
+        DiffTopComponent tc = new DiffTopComponent("Diff: " + file.getFile().getName() + "  @" + hash);
         tc.open();
         tc.requestActive();
 
         RP.execute(() -> {
             try {
-                String mime = MimeTypes.forPath(newPath);
+                String oldPath = file.getOriginalPath() != null ? file.getOriginalPath() : path;
+                String mime = MimeTypes.forPath(path);
                 StreamSource base = new StringStreamSource(oldPath,
-                        (entry.getChangeType() == DiffEntry.ChangeType.ADD ? "(new file)" : oldPath)
-                        + "  [before " + hash + "]", mime,
-                        entry.getChangeType() == DiffEntry.ChangeType.ADD
-                                ? "" : logCreator.getParentFileContent(commit, oldPath));
-                StreamSource mod  = new StringStreamSource(newPath,
-                        newPath + "  [" + hash + "]", mime,
-                        entry.getChangeType() == DiffEntry.ChangeType.DELETE
-                                ? "" : logCreator.getFileContent(commit, newPath));
+                        (file.getStatus() == Status.ADDED ? "(new file)" : oldPath) + "  [before " + hash + "]",
+                        mime, files.textBefore(commit, file));
+                StreamSource mod = new StringStreamSource(path, path + "  [" + hash + "]",
+                        mime, files.textAfter(commit, file));
 
                 DiffController ctrl = DiffController.createEnhanced(base, mod);
                 SwingUtilities.invokeLater(() -> tc.setDiffView(ctrl.getJComponent()));
-            } catch (IOException ex) {
+            } catch (GitException | IOException ex) {
                 Exceptions.printStackTrace(ex);
                 SwingUtilities.invokeLater(() -> tc.showError("Error loading diff: " + ex.getMessage()));
             }
