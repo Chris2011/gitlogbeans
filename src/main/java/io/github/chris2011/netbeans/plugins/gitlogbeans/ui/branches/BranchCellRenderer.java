@@ -1,8 +1,6 @@
 package io.github.chris2011.netbeans.plugins.gitlogbeans.ui.branches;
 
 import io.github.chris2011.netbeans.plugins.gitlogbeans.ui.ThemeColors;
-import io.github.chris2011.netbeans.plugins.gitlogbeans.ui.branches.BranchTreePanel.RefNode;
-import io.github.chris2011.netbeans.plugins.gitlogbeans.ui.branches.BranchTreePanel.RefType;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Font;
@@ -47,7 +45,7 @@ final class BranchCellRenderer extends DefaultTreeCellRenderer {
     }
 
     private void renderRef(RefNode rn, boolean sel, Color background) {
-        boolean isCurrent = rn.type == RefType.LOCAL && rn.display.equals(currentBranch);
+        boolean isCurrent = rn.type == RefNode.Type.LOCAL && rn.display.equals(currentBranch);
         setText((isCurrent ? "● " : "  ") + rn.display);
         if (sel) return;
         if (isCurrent) {
@@ -55,7 +53,7 @@ final class BranchCellRenderer extends DefaultTreeCellRenderer {
             setFont(getFont().deriveFont(Font.BOLD));
             return;
         }
-        Color color = rn.type == RefType.REMOTE ? COLOR_REMOTE : rn.type == RefType.TAG ? COLOR_TAG : COLOR_LOCAL;
+        Color color = rn.type == RefNode.Type.REMOTE ? COLOR_REMOTE : rn.type == RefNode.Type.TAG ? COLOR_TAG : COLOR_LOCAL;
         setForeground(ThemeColors.readable(color, background));
     }
 }

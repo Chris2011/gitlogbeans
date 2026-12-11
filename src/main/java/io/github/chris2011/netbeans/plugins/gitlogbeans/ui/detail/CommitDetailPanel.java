@@ -2,215 +2,141 @@ package io.github.chris2011.netbeans.plugins.gitlogbeans.ui.detail;
 
 import io.github.chris2011.netbeans.plugins.gitlogbeans.git.CommitFiles;
 import io.github.chris2011.netbeans.plugins.gitlogbeans.git.LogCreator;
-import io.github.chris2011.netbeans.plugins.gitlogbeans.ui.detail.FileTreeBuilder.FileNode;
-import java.awt.BorderLayout;
-import java.awt.Font;
-import java.awt.event.KeyAdapter;
-import java.awt.event.KeyEvent;
-import java.awt.event.MouseAdapter;
-import java.awt.event.MouseEvent;
-import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.Date;
-import java.util.List;
-import java.util.logging.Level;
-import java.util.logging.Logger;
 import javax.swing.BorderFactory;
-import javax.swing.JLabel;
-import javax.swing.JMenuItem;
-import javax.swing.JPanel;
-import javax.swing.JPopupMenu;
-import javax.swing.JScrollPane;
-import javax.swing.JSplitPane;
-import javax.swing.JTextArea;
-import javax.swing.JTree;
-import javax.swing.SwingUtilities;
 import javax.swing.UIManager;
-import javax.swing.tree.DefaultMutableTreeNode;
-import javax.swing.tree.DefaultTreeModel;
-import javax.swing.tree.TreePath;
-import javax.swing.tree.TreeSelectionModel;
 import org.eclipse.jgit.revwalk.RevCommit;
-import org.netbeans.libs.git.GitException;
-import org.netbeans.libs.git.GitRevisionInfo.GitFileInfo;
-import org.openide.util.RequestProcessor;
+import org.openide.util.NbBundle.Messages;
 
-/**
- * Right panel: changed-files tree (top) and commit message + metadata (bottom).
- * Tree building is delegated to {@link FileTreeBuilder},
- * file actions to {@link FileActionHandler}.
- */
-public final class CommitDetailPanel extends JPanel {
+/** Right panel: changed files of the selected commit (top), its author and message (bottom). */
+@Messages({"LBL_ChangedFiles=Changed Files", "MSG_SelectCommit=Select a commit to view details"})
+public final class CommitDetailPanel extends javax.swing.JPanel {
 
     private static final SimpleDateFormat DATE_FMT = new SimpleDateFormat("yyyy-MM-dd HH:mm:ss Z");
 
-    private final DefaultMutableTreeNode root      = new DefaultMutableTreeNode("root");
-    private final DefaultTreeModel       treeModel = new DefaultTreeModel(root);
-    private final JTree                  fileTree  = new JTree(treeModel);
-    private final FileCellRenderer       renderer  = new FileCellRenderer();
-
-    private final JLabel    lblAuthor  = new JLabel(" ");
-    private final JLabel    lblMeta    = new JLabel(" ");
-    private final JTextArea txtMessage = new JTextArea();
-
-    private volatile CommitFiles files;
-    private FileActionHandler actions;
-    private volatile RevCommit currentCommit;
-
-    private final RequestProcessor.Task treeTask =
-            new RequestProcessor("GitLogBeans-Detail", 1).create(this::loadTree);
+    private final ChangedFilesTree changedFiles;
 
     public CommitDetailPanel() {
-        super(new BorderLayout(0, 0));
-        add(buildSplit(), BorderLayout.CENTER);
+        initComponents();
+        // Not in the form: Matisse drops values that equal the defaults of the IDE's look and feel,
+        // and separator colours follow the look and feel at runtime.
+        split.setBorder(null);
+        split.setDividerSize(5);
+        lblFiles.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
+                BorderFactory.createEmptyBorder(3, 6, 3, 6)));
+        metaPanel.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")));
+        changedFiles = new ChangedFilesTree(fileTree);
         showEmpty();
     }
 
-    public void setLogCreator(LogCreator lc) {
-        files = new CommitFiles(lc);
-        actions = new FileActionHandler(files);
+    public void setLogCreator(LogCreator creator) {
+        changedFiles.setFiles(new CommitFiles(creator));
     }
 
-    // ---- Public API ---------------------------------------------------------
-
     public void showCommit(RevCommit commit) {
-        currentCommit = commit;
-        if (commit == null) { showEmpty(); return; }
-        lblAuthor.setText(commit.getAuthorIdent().getName()
-                + "  <" + commit.getAuthorIdent().getEmailAddress() + ">");
+        if (commit == null) {
+            showEmpty();
+            return;
+        }
+        lblAuthor.setText(commit.getAuthorIdent().getName() + "  <" + commit.getAuthorIdent().getEmailAddress() + ">");
         lblMeta.setText(commit.getName().substring(0, 8) + "  ·  "
                 + DATE_FMT.format(new Date((long) commit.getCommitTime() * 1000)));
         txtMessage.setText(commit.getFullMessage());
         txtMessage.setCaretPosition(0);
-        root.removeAllChildren();
-        treeModel.reload();
-        treeTask.schedule(30); // coalesces fast arrow-key navigation
+        changedFiles.show(commit);
     }
 
     public void showEmpty() {
-        currentCommit = null;
-        renderer.clearCache();
-        lblAuthor.setText("Select a commit to view details");
+        lblAuthor.setText(Bundle.MSG_SelectCommit());
         lblMeta.setText("");
         txtMessage.setText("");
-        root.removeAllChildren();
-        treeModel.reload();
+        changedFiles.show(null);
     }
 
-    // ---- UI construction ----------------------------------------------------
+    /**
+     * This method is called from within the constructor to initialize the form.
+     * WARNING: Do NOT modify this code. The content of this method is always
+     * regenerated by the Form Editor.
+     */
+    @SuppressWarnings("unchecked")
+    // <editor-fold defaultstate="collapsed" desc="Generated Code">//GEN-BEGIN:initComponents
+    private void initComponents() {
 
-    private JSplitPane buildSplit() {
+        split = new javax.swing.JSplitPane();
+        filesPanel = new javax.swing.JPanel();
+        lblFiles = new javax.swing.JLabel();
+        filesScroll = new javax.swing.JScrollPane();
+        fileTree = new javax.swing.JTree();
+        messagePanel = new javax.swing.JPanel();
+        metaPanel = new javax.swing.JPanel();
+        lblAuthor = new javax.swing.JLabel();
+        lblMeta = new javax.swing.JLabel();
+        messageScroll = new javax.swing.JScrollPane();
+        txtMessage = new javax.swing.JTextArea();
+
+        setLayout(new java.awt.BorderLayout());
+
+        split.setOrientation(javax.swing.JSplitPane.VERTICAL_SPLIT);
+        split.setResizeWeight(0.6);
+
+        filesPanel.setLayout(new java.awt.BorderLayout());
+
+        lblFiles.setFont(new java.awt.Font("SansSerif", 1, 11)); // NOI18N
+        lblFiles.setText(Bundle.LBL_ChangedFiles());
+        filesPanel.add(lblFiles, java.awt.BorderLayout.PAGE_START);
+
+        filesScroll.setBorder(null);
+
         fileTree.setRootVisible(false);
         fileTree.setShowsRootHandles(true);
-        fileTree.setCellRenderer(renderer);
-        fileTree.getSelectionModel().setSelectionMode(TreeSelectionModel.SINGLE_TREE_SELECTION);
-        fileTree.addMouseListener(new MouseAdapter() {
-            @Override public void mouseClicked(MouseEvent e) {
-                int row = fileTree.getRowForLocation(e.getX(), e.getY());
-                if (row >= 0) fileTree.setSelectionRow(row);
-                if (e.getButton() == MouseEvent.BUTTON1 && e.getClickCount() == 2) openDiff();
-            }
-            @Override public void mousePressed(MouseEvent e)  { maybePopup(e); }
-            @Override public void mouseReleased(MouseEvent e) { maybePopup(e); }
-        });
-        fileTree.addKeyListener(new KeyAdapter() {
-            @Override public void keyPressed(KeyEvent e) {
-                if (e.getKeyCode() == KeyEvent.VK_ENTER) { openDiff(); e.consume(); }
-            }
-        });
+        filesScroll.setViewportView(fileTree);
 
-        JLabel header = new JLabel("Changed Files");
-        header.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-        header.setBorder(BorderFactory.createCompoundBorder(
-                BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")),
-                BorderFactory.createEmptyBorder(3, 6, 3, 6)));
+        filesPanel.add(filesScroll, java.awt.BorderLayout.CENTER);
 
-        JScrollPane treeScroll = new JScrollPane(fileTree);
-        treeScroll.setBorder(null);
-        JPanel top = new JPanel(new BorderLayout());
-        top.add(header, BorderLayout.NORTH);
-        top.add(treeScroll, BorderLayout.CENTER);
+        split.setTopComponent(filesPanel);
 
-        lblAuthor.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
-        lblAuthor.setBorder(BorderFactory.createEmptyBorder(4, 6, 0, 6));
-        lblMeta.setFont(new Font(Font.MONOSPACED, Font.PLAIN, 11));
-        lblMeta.setBorder(BorderFactory.createEmptyBorder(0, 6, 2, 6));
+        messagePanel.setLayout(new java.awt.BorderLayout());
+
+        metaPanel.setOpaque(false);
+        metaPanel.setLayout(new java.awt.BorderLayout());
+
+        lblAuthor.setFont(new java.awt.Font("SansSerif", 1, 12)); // NOI18N
+        lblAuthor.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 6, 0, 6));
+        metaPanel.add(lblAuthor, java.awt.BorderLayout.PAGE_START);
+
+        lblMeta.setFont(new java.awt.Font("Monospaced", 0, 11)); // NOI18N
+        lblMeta.setBorder(javax.swing.BorderFactory.createEmptyBorder(0, 6, 2, 6));
+        metaPanel.add(lblMeta, java.awt.BorderLayout.CENTER);
+
+        messagePanel.add(metaPanel, java.awt.BorderLayout.PAGE_START);
 
         txtMessage.setEditable(false);
+        txtMessage.setFont(new java.awt.Font("SansSerif", 0, 12)); // NOI18N
         txtMessage.setLineWrap(true);
         txtMessage.setWrapStyleWord(true);
-        txtMessage.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 12));
-        txtMessage.setBorder(BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        txtMessage.setBorder(javax.swing.BorderFactory.createEmptyBorder(4, 6, 4, 6));
+        messageScroll.setViewportView(txtMessage);
 
-        JPanel metaHeader = new JPanel(new BorderLayout());
-        metaHeader.setOpaque(false);
-        metaHeader.setBorder(BorderFactory.createMatteBorder(1, 0, 0, 0,
-                UIManager.getColor("Separator.foreground")));
-        metaHeader.add(lblAuthor, BorderLayout.NORTH);
-        metaHeader.add(lblMeta,   BorderLayout.CENTER);
+        messagePanel.add(messageScroll, java.awt.BorderLayout.CENTER);
 
-        JPanel bottom = new JPanel(new BorderLayout());
-        bottom.add(metaHeader,                  BorderLayout.NORTH);
-        bottom.add(new JScrollPane(txtMessage), BorderLayout.CENTER);
+        split.setBottomComponent(messagePanel);
 
-        JSplitPane split = new JSplitPane(JSplitPane.VERTICAL_SPLIT, top, bottom);
-        split.setDividerSize(5);
-        split.setResizeWeight(0.60);
-        split.setBorder(null);
-        return split;
-    }
+        add(split, java.awt.BorderLayout.CENTER);
+    }// </editor-fold>//GEN-END:initComponents
 
-    // ---- Tree ---------------------------------------------------------------
-
-    private void loadTree() {
-        RevCommit commit = currentCommit;
-        if (commit == null || files == null) return;
-        List<GitFileInfo> changed;
-        try {
-            changed = files.changedIn(commit);
-        } catch (GitException | IOException ex) { // e.g. the project was switched meanwhile
-            Logger.getLogger(CommitDetailPanel.class.getName()).log(Level.INFO, "No files of " + commit, ex);
-            return;
-        }
-        SwingUtilities.invokeLater(() -> {
-            if (commit == currentCommit) rebuildTree(changed);
-        });
-    }
-
-    private void rebuildTree(List<GitFileInfo> changed) {
-        FileTreeBuilder.populate(root, changed);
-        treeModel.reload();
-        for (int i = 0; i < root.getChildCount(); i++)
-            fileTree.expandPath(new TreePath(((DefaultMutableTreeNode) root.getChildAt(i)).getPath()));
-    }
-
-    // ---- Actions ------------------------------------------------------------
-
-    private void openDiff() {
-        FileNode fn = selected();
-        if (fn != null && currentCommit != null && actions != null)
-            actions.openInDiffTool(currentCommit, fn.file);
-    }
-
-    private void maybePopup(MouseEvent e) {
-        if (!e.isPopupTrigger()) return;
-        fileTree.setSelectionPath(fileTree.getPathForLocation(e.getX(), e.getY()));
-        FileNode fn = selected();
-        if (fn == null) return;
-        JPopupMenu menu = new JPopupMenu();
-        JMenuItem openFile = new JMenuItem("Open File");
-        openFile.addActionListener(a -> { if (actions != null) actions.openInEditor(fn.file); });
-        menu.add(openFile);
-        JMenuItem openDiff = new JMenuItem("Open in Diff Tool");
-        openDiff.addActionListener(a -> openDiff());
-        menu.add(openDiff);
-        menu.show(fileTree, e.getX(), e.getY());
-    }
-
-    private FileNode selected() {
-        TreePath path = fileTree.getSelectionPath();
-        if (path == null) return null;
-        Object uo = ((DefaultMutableTreeNode) path.getLastPathComponent()).getUserObject();
-        return (uo instanceof FileNode) ? (FileNode) uo : null;
-    }
+    // Variables declaration - do not modify//GEN-BEGIN:variables
+    private javax.swing.JTree fileTree;
+    private javax.swing.JPanel filesPanel;
+    private javax.swing.JScrollPane filesScroll;
+    private javax.swing.JLabel lblAuthor;
+    private javax.swing.JLabel lblFiles;
+    private javax.swing.JLabel lblMeta;
+    private javax.swing.JPanel messagePanel;
+    private javax.swing.JScrollPane messageScroll;
+    private javax.swing.JPanel metaPanel;
+    private javax.swing.JSplitPane split;
+    private javax.swing.JTextArea txtMessage;
+    // End of variables declaration//GEN-END:variables
 }

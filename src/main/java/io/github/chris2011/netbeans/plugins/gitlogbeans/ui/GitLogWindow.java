@@ -100,7 +100,15 @@ public final class GitLogWindow extends TopComponent implements PropertyChangeLi
         initComponents();
         setName(Bundle.CTL_GitLogWindow());
         setToolTipText(Bundle.HINT_GitLogWindow());
-        // Not in the form: these follow the look and feel at runtime.
+        // Not in the form: Matisse drops values that equal the defaults of the IDE's look and feel.
+        toolBar.setFloatable(false);
+        btnRefresh.setOpaque(false);
+        btnRefresh.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.HAND_CURSOR));
+        chkReflog.setOpaque(false);
+        for (javax.swing.JSplitPane split : new javax.swing.JSplitPane[] {mainSplit, centerSplit}) {
+            split.setBorder(null);
+            split.setDividerSize(5);
+        }
         toolBar.setBorder(BorderFactory.createMatteBorder(0, 0, 1, 0, UIManager.getColor("Separator.foreground")));
         statusBar.setBorder(BorderFactory.createCompoundBorder(
                 BorderFactory.createMatteBorder(1, 0, 0, 0, UIManager.getColor("Separator.foreground")),
@@ -135,16 +143,13 @@ public final class GitLogWindow extends TopComponent implements PropertyChangeLi
 
         setLayout(new java.awt.BorderLayout());
 
-        toolBar.setFloatable(false);
         toolBar.setRollover(true);
 
         btnRefresh.setFont(new java.awt.Font("SansSerif", 0, 15)); // NOI18N
-        btnRefresh.setText("\u21ba");
+        btnRefresh.setText("↺");
         btnRefresh.setToolTipText(Bundle.HINT_Refresh());
         btnRefresh.setBorderPainted(false);
-        btnRefresh.setCursor(new java.awt.Cursor(java.awt.Cursor.HAND_CURSOR));
         btnRefresh.setFocusPainted(false);
-        btnRefresh.setOpaque(false);
         toolBar.add(btnRefresh);
         toolBar.add(jSeparator1);
 
@@ -159,20 +164,14 @@ public final class GitLogWindow extends TopComponent implements PropertyChangeLi
         chkReflog.setText(Bundle.LBL_ShowReflog());
         chkReflog.setToolTipText(Bundle.HINT_ShowReflog());
         chkReflog.setFocusPainted(false);
-        chkReflog.setOpaque(false);
         toolBar.add(chkReflog);
 
         add(toolBar, java.awt.BorderLayout.PAGE_START);
-
-        mainSplit.setBorder(null);
-        mainSplit.setDividerSize(5);
 
         branchPanel.setMinimumSize(new java.awt.Dimension(150, 0));
         branchPanel.setPreferredSize(new java.awt.Dimension(200, 0));
         mainSplit.setLeftComponent(branchPanel);
 
-        centerSplit.setBorder(null);
-        centerSplit.setDividerSize(5);
         centerSplit.setResizeWeight(0.7);
         centerSplit.setLeftComponent(tablePanel);
 
