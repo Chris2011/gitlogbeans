@@ -47,8 +47,8 @@ import org.openide.windows.WindowManager;
     persistenceType = TopComponent.PERSISTENCE_ALWAYS
 )
 @TopComponent.Registration(mode = "output", openAtStartup = false)
-@ActionID(category = "Window", id = "io.github.chris2011.netbeans.plugins.gitlogbeans.ui.GitLogWindow")
-@ActionReference(path = "Menu/Window")
+@ActionID(category = "Versioning", id = "io.github.chris2011.netbeans.plugins.gitlogbeans.ui.GitLogWindow")
+@ActionReference(path = "Menu/Versioning", position = 110)
 @TopComponent.OpenActionRegistration(displayName = "#CTL_GitLogWindowAction", preferredID = "GitLogWindow")
 @Messages({
     "CTL_GitLogWindowAction=Git Log",
