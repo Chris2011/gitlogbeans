@@ -6,6 +6,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Rectangle;
 import java.awt.Window;
+import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.Arrays;
@@ -68,7 +69,10 @@ final class Ui {
 
     /** Right-clicks {@code cell}; the popup is then open until {@link #choose} or {@link #closePopup}. */
     static void rightClick(Component c, Rectangle cell) throws Exception {
-        edt(() -> {
+        edt(() -> { // the popup trigger comes with the release, as on Windows
+            c.dispatchEvent(new MouseEvent(c, MouseEvent.MOUSE_PRESSED, System.currentTimeMillis(),
+                    InputEvent.BUTTON3_DOWN_MASK, (int) cell.getCenterX(), (int) cell.getCenterY(), 1, false,
+                    MouseEvent.BUTTON3));
             c.dispatchEvent(mouse(c, MouseEvent.MOUSE_RELEASED, cell, 1, MouseEvent.BUTTON3));
             return null;
         });

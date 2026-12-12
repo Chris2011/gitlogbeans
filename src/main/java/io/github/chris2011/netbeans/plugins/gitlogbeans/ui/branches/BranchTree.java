@@ -132,8 +132,7 @@ final class BranchTree {
         if (!e.isPopupTrigger() || menuContributor == null) return;
         TreePath path = tree.getPathForLocation(e.getX(), e.getY());
         Ref ref = selectedRef(path);
-        if (ref == null) return;
-        tree.setSelectionPath(path);
+        if (ref == null) return; // no selection: selecting would filter the log, the menu items name the ref
         JPopupMenu menu = new JPopupMenu();
         menuContributor.accept(menu, ref);
         menu.show(tree, e.getX(), e.getY());

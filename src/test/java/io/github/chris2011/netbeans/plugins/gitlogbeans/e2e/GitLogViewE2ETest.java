@@ -57,6 +57,18 @@ public class GitLogViewE2ETest extends GitLogE2EBase {
     }
 
     @Test
+    public void rightClickOnABranchOnlyOpensItsMenu() throws Exception {
+        clickRef("side");
+        waitForRows(2);
+        refMenu("main");
+        assertTrue(Ui.menuItem("New Branch from main").isEnabled());
+        Ui.closePopup();
+        assertEquals("side", edt(() -> String.valueOf(branches.getSelectionPath().getLastPathComponent())));
+        Thread.sleep(500);
+        assertEquals(2, (int) edt(table::getRowCount));
+    }
+
+    @Test
     public void filteringTheTreeKeepsTheSelectedBranch() throws Exception {
         clickRef("side");
         waitForRows(2);
