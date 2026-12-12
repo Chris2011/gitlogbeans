@@ -54,14 +54,6 @@ final class GitUserActions {
         this.runner = runner;
     }
 
-    boolean isHead(RevCommit commit) {
-        try {
-            return commit.equals(git.headId());
-        } catch (IOException ex) {
-            return false;
-        }
-    }
-
     /** A commit or tag: detached, or as a new branch. */
     void checkoutRevision(String revision, String label) {
         NameDialog dialog = new NameDialog(Bundle.TTL_Checkout(), label, Constants.R_HEADS, creator.getAllRefs());

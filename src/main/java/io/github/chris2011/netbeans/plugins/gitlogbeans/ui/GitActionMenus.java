@@ -21,9 +21,8 @@ import org.openide.util.NbBundle.Messages;
     "# {0} - branch, tag or commit", "CTL_NewTag=New Tag on {0}…",
     "# {0} - branch", "CTL_DeleteBranch=Delete Branch {0}…",
     "CTL_CherryPick=Cherry-Pick",
-    "CTL_Revert=Revert This Commit",
-    "CTL_UndoSoft=Undo This Commit (keep changes)",
-    "CTL_UndoRevert=Undo This Commit (revert)",
+    "CTL_Revert=Revert Commit",
+    "CTL_UndoLastCommit=Undo Last Commit",
     "# {0} - short commit id", "CTL_Reset=Reset Current Branch to {0}",
     "CTL_ResetSoft=Soft (keep changes staged)",
     "CTL_ResetMixed=Mixed (keep changes unstaged)",
@@ -34,25 +33,21 @@ final class GitActionMenus {
     private final LogCreator creator;
     private final GitUserActions actions;
 
-    GitActionMenus(LogCreator creator, GitUserActions.Runner runner) {
+    GitActionMenus(LogCreator creator, GitUserActions actions) {
         this.creator = creator;
-        this.actions = new GitUserActions(creator, runner);
+        this.actions = actions;
     }
 
     void addCommitItems(JPopupMenu menu, RevCommit commit) {
         String id = commit.getName();
         String shortId = id.substring(0, 8);
         boolean merge = commit.getParentCount() > 1; // would need a mainline parent
-        boolean head = actions.isHead(commit);
         menu.addSeparator();
         item(menu, Bundle.CTL_CheckoutCommit(shortId), true, () -> actions.checkoutRevision(id, shortId));
         item(menu, Bundle.CTL_NewBranch(shortId), true, () -> actions.newBranch(id, shortId));
         item(menu, Bundle.CTL_NewTag(shortId), true, () -> actions.newTag(id, shortId));
         item(menu, Bundle.CTL_CherryPick(), !merge, () -> actions.cherryPick(commit));
-        if (head && commit.getParentCount() > 0) {
-            item(menu, Bundle.CTL_UndoSoft(), true, actions::undoLastCommit);
-        }
-        item(menu, head ? Bundle.CTL_Revert() : Bundle.CTL_UndoRevert(), !merge, () -> actions.revert(commit));
+        item(menu, Bundle.CTL_Revert(), !merge, () -> actions.revert(commit));
         JMenu reset = new JMenu(Bundle.CTL_Reset(shortId));
         item(reset, Bundle.CTL_ResetSoft(), true, () -> actions.reset(id, shortId, ResetType.SOFT));
         item(reset, Bundle.CTL_ResetMixed(), true, () -> actions.reset(id, shortId, ResetType.MIXED));
@@ -73,6 +68,10 @@ final class GitActionMenus {
         item(menu, Bundle.CTL_NewBranch(shortName), true, () -> actions.newBranch(name, shortName));
         item(menu, Bundle.CTL_NewTag(shortName), true, () -> actions.newTag(name, shortName));
         if (local) item(menu, Bundle.CTL_DeleteBranch(shortName), !current, () -> actions.deleteBranch(name));
+        if (current || name.equals(Constants.HEAD)) { // what is checked out: like "Undo Last Commit" in VS Code
+            menu.addSeparator();
+            item(menu, Bundle.CTL_UndoLastCommit(), true, actions::undoLastCommit);
+        }
     }
 
     private static void item(JComponent menu, String label, boolean enabled, Runnable action) {

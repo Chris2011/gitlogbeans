@@ -242,7 +242,8 @@ public final class GitLogWindow extends TopComponent implements PropertyChangeLi
         tablePanel.setOnCommitSelected(detailPanel::showCommit);
         tablePanel.setSearchTextSetter(txtSearch::setText);
         branchPanel.setSelectionListener(this::onBranchSelected);
-        GitActionMenus gitMenus = new GitActionMenus(logCreator, this::runGitAction);
+        GitUserActions git = new GitUserActions(logCreator, this::runGitAction);
+        GitActionMenus gitMenus = new GitActionMenus(logCreator, git);
         tablePanel.setMenuContributor(gitMenus::addCommitItems);
         branchPanel.setMenuContributor(gitMenus::addRefItems);
         btnRefresh.addActionListener(e -> loadForProject(currentProject));

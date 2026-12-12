@@ -206,27 +206,29 @@ public class GitLogActionsE2ETest extends GitLogE2EBase {
         assertTrue(new File(dir, "side.txt").exists());
 
         commitMenu(git.getRepository().parseCommit(resolve(Constants.HEAD)));
-        Ui.choose("Revert This Commit");
+        Ui.choose("Revert Commit");
         waitForRows(6);
         assertFalse(new File(dir, "side.txt").exists());
     }
 
     @Test
-    public void undoesOnlyTheLastCommitAndKeepsItsChanges() throws Exception {
-        commitMenu(base);
-        assertNotNull("an older commit is undone by reverting it", Ui.menuItem("Undo This Commit (revert)"));
-        assertNull(Ui.menuItem("Undo This Commit (keep changes)"));
-        Ui.closePopup();
+    public void undoLastCommitIsOnTheCheckedOutBranchAndKeepsTheChanges() throws Exception {
         commitMenu(head);
-        Ui.choose("Undo This Commit (keep changes)");
-        waitForRows(3);
+        assertNull("not on a single commit", Ui.menuItem("Undo"));
+        Ui.closePopup();
+        refMenu("side");
+        assertNull("not on another branch", Ui.menuItem("Undo"));
+        Ui.closePopup();
+        refMenu("main");
+        Ui.choose("Undo Last Commit");
+        waitForHead("HEAD moved back", head.getParent(0)); // right-click on main already filtered to 3 rows
         assertTrue(git.status().call().getChanged().contains("src/main/java/A.java"));
     }
 
     @Test
-    public void undoesAnOlderCommitByRevertingIt() throws Exception {
+    public void revertsAnOlderCommitWithANewCommit() throws Exception {
         commitMenu(git.getRepository().parseCommit(resolve("HEAD~1")));
-        Ui.choose("Undo This Commit (revert)");
+        Ui.choose("Revert Commit");
         waitForRows(5);
         assertFalse(new File(dir, "two.txt").exists());
         assertTrue("later commits stay", new File(dir, "src/main/java/A.java").exists());
