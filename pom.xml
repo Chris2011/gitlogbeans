@@ -23,7 +23,33 @@
                 <configuration>
                     <!-- JGit is an OSGi bundle in NetBeans: depend on it instead of bundling a copy -->
                     <useOSGiDependencies>true</useOSGiDependencies>
+                    <!-- filtered copy, see maven-resources-plugin below -->
+                    <sourceManifestFile>${project.build.directory}/nbm-manifest/manifest.mf</sourceManifestFile>
                 </configuration>
+            </plugin>
+            <plugin>
+                <!-- Puts the build time into the specification version, so every build is a newer module -->
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-resources-plugin</artifactId>
+                <version>3.3.1</version>
+                <executions>
+                    <execution>
+                        <id>nbm-manifest</id>
+                        <phase>process-resources</phase>
+                        <goals>
+                            <goal>copy-resources</goal>
+                        </goals>
+                        <configuration>
+                            <outputDirectory>${project.build.directory}/nbm-manifest</outputDirectory>
+                            <resources>
+                                <resource>
+                                    <directory>src/main/nbm</directory>
+                                    <filtering>true</filtering>
+                                </resource>
+                            </resources>
+                        </configuration>
+                    </execution>
+                </executions>
             </plugin>
             <plugin>
                 <groupId>org.apache.maven.plugins</groupId>
@@ -220,5 +246,10 @@
         <!-- must match the JGit of org-netbeans-libs-git ${netbeans.version}: 6.7 for RELEASE200 -->
         <jgit.version>6.7.0.202309050840-r</jgit.version>
         <skipTests>true</skipTests>
+        <!-- spec version = <version> without -SNAPSHOT + build time (UTC), e.g. 0.0.1.20261211.214630 -->
+        <module.spec.base>0.0.1</module.spec.base>
+        <maven.build.timestamp.format>yyyyMMdd.HHmmss</maven.build.timestamp.format>
+        <!-- resource filtering ignores the format above, the POM applies it here -->
+        <module.build.time>${maven.build.timestamp}</module.build.time>
     </properties>
 </project>
